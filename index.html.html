@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pitch — Soccer Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --grass: #1a3a1f;
+    --grass-mid: #2d5c35;
+    --grass-light: #3d7a47;
+    --lime: #c8f23c;
+    --lime-dim: #a0c42e;
+    --white: #f5f5f0;
+    --white-dim: rgba(245,245,240,0.6);
+    --white-faint: rgba(245,245,240,0.1);
+    --card: rgba(255,255,255,0.06);
+    --card-border: rgba(255,255,255,0.1);
+    --red: #ff4757;
+    --gold: #ffd32a;
+    --sky: #74b9ff;
+    --radius: 20px;
+    --tab-h: 72px;
+    --top-h: 60px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%; width: 100%; max-width: 430px;
+    margin: 0 auto;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--grass);
+    color: var(--white);
+    overflow: hidden;
+    position: relative;
+    user-select: none;
+  }
+
+  /* Field texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      repeating-linear-gradient(0deg,
+        transparent,
+        transparent 38px,
+        rgba(255,255,255,0.025) 38px,
+        rgba(255,255,255,0.025) 40px
+      );
+    pointer-events: none;
+  }
+
+  /* ── APP SHELL ── */
+  #app {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    max-width: 430px; margin: 0 auto;
+  }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    height: 44px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px;
+    font-size: 12px; font-weight: 600;
+    position: relative; z-index: 10;
+  }
+  .status-time { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+  .status-icons { display: flex; gap: 6px; align-items: center; }
+  .status-icons svg { width: 16px; height: 16px; fill: var(--white); }
+
+  /* ── HEADER ── */
+  .header {
+    height: var(--top-h);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px;
+    position: relative; z-index: 10;
+  }
+  .header-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 34px; letter-spacing: 2px;
+    color: var(--lime);
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(200,242,60,0.4);
+  }
+  .header-logo span { color: var(--white); }
+  .header-avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--lime) 0%, var(--grass-light) 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px;
+    color: var(--grass);
+  }
+
+  /* ── SCROLL AREA ── */
+  .scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 0 20px;
+    position: relative; z-index: 1;
+    scrollbar-width: none;
+  }
+  .scroll-area::-webkit-scrollbar { display: none; }
+
+  /* ── TABS ── */
+  .tab-bar {
+    height: var(--tab-h);
+    background: rgba(15,30,18,0.95);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--card-border);
+    display: flex; align-items: center; justify-content: space-around;
+    padding: 0 10px 8px;
+    position: relative; z-index: 20;
+  }
+  .tab-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: none; border: none; cursor: pointer;
+    color: var(--white-dim);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 10px; font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 12px;
+    transition: all 0.2s;
+    min-width: 56px;
+  }
+  .tab-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .tab-btn.active { color: var(--lime); }
+  .tab-btn.active svg { stroke: var(--lime); }
+
+  /* ── SCREENS ── */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── DASHBOARD ── */
+  .dash-hero {
+    margin: 8px 20px 0;
+    background: linear-gradient(135deg, var(--grass-mid) 0%, var(--grass-light) 100%);
+    border-radius: var(--radius);
+    border: 1px solid var(--card-border);
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .dash-hero::before {
+    content: '';
+    position: absolute; right: -20px; top: -20px;
+    width: 140px; height: 140px;
+    border: 2px solid rgba(200,242,60,0.2);
+    border-radius: 50%;
+  }
+  .dash-hero::after {
+    content: '';
+    position: absolute; right: 10px; top: 10px;
+    width: 80px; height: 80px;
+    border: 2px solid rgba(200,242,60,0.15);
+    border-radius: 50%;
+  }
+  .dash-greeting { font-size: 13px; color: var(--white-dim); font-weight: 400; margin-bottom: 4px; }
+  .dash-name { font-family: 'Bebas Neue', sans-serif; font-size: 32px; letter-spacing: 1px; color: var(--white); line-height: 1; }
+  .dash-streak { 
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--lime); color: var(--grass);
+    font-size: 12px; font-weight: 700;
+    padding: 4px 10px; border-radius: 20px;
+    margin-top: 12px;
+  }
+
+  .stats-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px; margin: 12px 20px 0;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 34px; line-height: 1;
+    color: var(--lime);
+  }
+  .stat-label {
+    font-size: 10px; font-weight: 500;
+    color: var(--white-dim);
+    margin-top: 3px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 20px 10px;
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px; letter-spacing: 1px;
+  }
+  .section-action {
+    font-size: 13px; font-weight: 600;
+    color: var(--lime); background: none; border: none;
+    cursor: pointer; padding: 0;
+  }
+
+  /* ── ACTIVITY CARD ── */
+  .activity-card {
+    margin: 0 20px 10px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .activity-card:active { transform: scale(0.98); background: rgba(255,255,255,0.09); }
+  .activity-icon {
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .icon-training { background: rgba(200,242,60,0.15); }
+  .icon-game { background: rgba(255,71,87,0.15); }
+  .icon-drill { background: rgba(116,185,255,0.15); }
+  .activity-info { flex: 1; min-width: 0; }
+  .activity-title { font-size: 15px; font-weight: 600; color: var(--white); }
+  .activity-sub { font-size: 12px; color: var(--white-dim); margin-top: 2px; }
+  .activity-meta { text-align: right; flex-shrink: 0; }
+  .activity-date { font-size: 11px; color: var(--white-dim); }
+  .activity-badge {
+    display: inline-block;
+    padding: 2px 8px; border-radius: 20px;
+    font-size: 10px; font-weight: 700;
+    margin-top: 4px;
+  }
+  .badge-win { background: rgba(200,242,60,0.2); color: var(--lime); }
+  .badge-loss { background: rgba(255,71,87,0.2); color: var(--red); }
+  .badge-draw { background: rgba(255,211,42,0.2); color: var(--gold); }
+  .badge-done { background: rgba(116,185,255,0.2); color: var(--sky); }
+
+  /* ── FAB ── */
+  .fab {
+    position: fixed; bottom: calc(var(--tab-h) + 16px); right: 20px;
+    width: 56px; height: 56px;
+    background: var(--lime);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 20px rgba(200,242,60,0.5);
+    cursor: pointer; border: none;
+    z-index: 15;
+    transition: all 0.2s;
+  }
+  .fab:active { transform: scale(0.93); }
+  .fab svg { width: 26px; height: 26px; stroke: var(--grass); fill: none; stroke-width: 2.5; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(6px);
+    display: none; align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #162b1a;
+    border: 1px solid var(--card-border);
+    border-radius: 28px 28px 0 0;
+    width: 100%; max-width: 430px; margin: 0 auto;
+    padding: 20px 24px 40px;
+    animation: slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle {
+    width: 40px; height: 4px;
+    background: var(--card-border);
+    border-radius: 2px;
+    margin: 0 auto 20px;
+  }
+  .modal-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px; letter-spacing: 1px;
+    margin-bottom: 20px;
+  }
+
+  .type-picker {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-bottom: 20px;
+  }
+  .type-btn {
+    background: var(--card);
+    border: 2px solid var(--card-border);
+    border-radius: 14px;
+    padding: 14px;
+    cursor: pointer; text-align: center;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .type-btn .type-emoji { font-size: 28px; display: block; margin-bottom: 6px; }
+  .type-btn .type-label { font-size: 13px; font-weight: 600; color: var(--white-dim); }
+  .type-btn.selected { border-color: var(--lime); background: rgba(200,242,60,0.1); }
+  .type-btn.selected .type-label { color: var(--lime); }
+
+  label {
+    display: block;
+    font-size: 11px; font-weight: 600;
+    color: var(--white-dim);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 6px;
+  }
+  input, textarea, select {
+    width: 100%;
+    background: var(--white-faint);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px; color: var(--white);
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+    margin-bottom: 14px;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--lime); }
+  input::placeholder, textarea::placeholder { color: rgba(245,245,240,0.3); }
+  select option { background: #162b1a; color: var(--white); }
+  textarea { resize: none; height: 80px; }
+
+  .score-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .score-sep { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--white-dim); text-align: center; }
+
+  .btn-primary {
+    width: 100%; padding: 16px;
+    background: var(--lime);
+    color: var(--grass);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px; font-weight: 700;
+    border: none; border-radius: 14px;
+    cursor: pointer; margin-top: 6px;
+    transition: all 0.2s;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+
+  /* ── TRAINING SCREEN ── */
+  .filter-row {
+    display: flex; gap: 8px;
+    padding: 10px 20px 0;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .filter-pill {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 20px; padding: 7px 16px;
+    font-size: 13px; font-weight: 500;
+    color: var(--white-dim); cursor: pointer;
+    white-space: nowrap; transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .filter-pill.active { background: var(--lime); color: var(--grass); border-color: var(--lime); font-weight: 700; }
+
+  /* ── GAMES SCREEN ── */
+  .game-card {
+    margin: 0 20px 12px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 16px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .game-card:active { transform: scale(0.98); }
+  .game-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .game-league { font-size: 11px; font-weight: 600; color: var(--white-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+  .game-date { font-size: 11px; color: var(--white-dim); }
+  .game-score-row { display: flex; align-items: center; justify-content: space-between; }
+  .game-team { flex: 1; }
+  .game-team-name { font-size: 14px; font-weight: 600; }
+  .game-team-sub { font-size: 11px; color: var(--white-dim); margin-top: 2px; }
+  .game-score-box {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px; letter-spacing: 2px;
+    background: rgba(0,0,0,0.3); border-radius: 12px;
+    padding: 4px 16px; line-height: 1;
+    min-width: 100px; text-align: center;
+  }
+  .score-win { color: var(--lime); }
+  .score-loss { color: var(--red); }
+  .score-draw { color: var(--gold); }
+  .game-team.right { text-align: right; }
+  .game-stats-row { display: flex; gap: 8px; margin-top: 12px; }
+  .game-stat-chip {
+    background: var(--white-faint); border-radius: 8px;
+    padding: 4px 10px; font-size: 11px; color: var(--white-dim);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .game-stat-chip strong { color: var(--white); font-weight: 600; }
+
+  /* ── STATS SCREEN ── */
+  .stat-big-card {
+    margin: 8px 20px 0;
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .stat-big-label { font-size: 12px; font-weight: 600; color: var(--white-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .stat-big-num { font-family: 'Bebas Neue', sans-serif; font-size: 56px; color: var(--lime); line-height: 1; }
+  .stat-big-sub { font-size: 13px; color: var(--white-dim); margin-top: 4px; }
+
+  .progress-item { margin-bottom: 16px; }
+  .progress-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .progress-name { font-size: 14px; font-weight: 500; }
+  .progress-val { font-size: 14px; font-weight: 700; color: var(--lime); }
+  .progress-bar { height: 6px; background: var(--white-faint); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+  .fill-lime { background: var(--lime); }
+  .fill-sky { background: var(--sky); }
+  .fill-gold { background: var(--gold); }
+  .fill-red { background: var(--red); }
+
+  .chart-bar-group { display: flex; align-items: flex-end; gap: 6px; height: 100px; margin-top: 12px; }
+  .chart-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .chart-bar { width: 100%; border-radius: 6px 6px 0 0; min-height: 4px; transition: height 1s ease; }
+  .chart-bar-label { font-size: 9px; color: var(--white-dim); }
+
+  /* ── PROFILE SCREEN ── */
+  .profile-hero {
+    margin: 8px 20px 0;
+    background: linear-gradient(135deg, rgba(200,242,60,0.15) 0%, rgba(61,122,71,0.3) 100%);
+    border: 1px solid rgba(200,242,60,0.2);
+    border-radius: var(--radius); padding: 24px;
+    text-align: center;
+  }
+  .profile-avatar-lg {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--lime) 0%, var(--grass-light) 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Bebas Neue', sans-serif; font-size: 30px; color: var(--grass);
+    margin: 0 auto 12px;
+    border: 3px solid var(--lime);
+    box-shadow: 0 0 20px rgba(200,242,60,0.4);
+  }
+  .profile-player-name { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 1px; }
+  .profile-position { font-size: 13px; color: var(--lime); font-weight: 600; margin-top: 2px; }
+  .profile-team { font-size: 13px; color: var(--white-dim); margin-top: 2px; }
+
+  .profile-badges { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 20px 0; }
+  .badge-card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 12px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 500;
+  }
+  .badge-card span { font-size: 20px; }
+
+  .setting-row {
+    margin: 0 20px 10px;
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer;
+  }
+  .setting-left { display: flex; align-items: center; gap: 12px; }
+  .setting-icon { font-size: 20px; }
+  .setting-text { font-size: 15px; font-weight: 500; }
+  .setting-arrow { color: var(--white-dim); font-size: 18px; }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--white-dim); }
+  .empty-state .empty-emoji { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: var(--lime); color: var(--grass);
+    font-size: 14px; font-weight: 700;
+    padding: 10px 20px; border-radius: 20px;
+    z-index: 200; transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span class="status-time" id="statusTime">9:41</span>
+    <div class="status-icons">
+      <svg viewBox="0 0 24 24"><path d="M1.5 8.5C5.27 4.73 10.36 2.5 12 2.5s6.73 2.23 10.5 6"/><path d="M5 12c1.94-1.94 4.27-3 7-3s5.06 1.06 7 3"/><path d="M8.5 15.5c.94-.94 2.06-1.5 3.5-1.5s2.56.56 3.5 1.5"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="11" rx="2"/><path d="M22 11v3"/></svg>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-logo">PITCH<span>.</span></div>
+    <div class="header-avatar">MJ</div>
+  </div>
+
+  <!-- Scroll Area -->
+  <div class="scroll-area">
+
+    <!-- ── DASHBOARD ── -->
+    <div id="screen-home" class="screen active">
+      <div class="dash-hero">
+        <div class="dash-greeting">Good morning,</div>
+        <div class="dash-name">Marcus Johnson</div>
+        <div class="dash-streak">🔥 7-day streak</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-num" id="stat-sessions">0</div>
+          <div class="stat-label">Sessions</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-games">0</div>
+          <div class="stat-label">Games</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-goals">0</div>
+          <div class="stat-label">Goals</div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">Recent Activity</span>
+        <button class="section-action" onclick="switchTab('training')">See all</button>
+      </div>
+
+      <div id="recent-list">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+    <!-- ── TRAINING ── -->
+    <div id="screen-training" class="screen">
+      <div class="section-header">
+        <span class="section-title">Training Log</span>
+      </div>
+      <div class="filter-row" id="filter-row">
+        <div class="filter-pill active" onclick="filterActivities('all',this)">All</div>
+        <div class="filter-pill" onclick="filterActivities('training',this)">Training</div>
+        <div class="filter-pill" onclick="filterActivities('drill',this)">Drills</div>
+        <div class="filter-pill" onclick="filterActivities('game',this)">Games</div>
+      </div>
+      <div style="height:12px"></div>
+      <div id="training-list"></div>
+    </div>
+
+    <!-- ── GAMES ── -->
+    <div id="screen-games" class="screen">
+      <div class="section-header">
+        <span class="section-title">Match History</span>
+      </div>
+      <div id="games-list"></div>
+    </div>
+
+    <!-- ── STATS ── -->
+    <div id="screen-stats" class="screen">
+      <div class="section-header" style="padding-bottom:0">
+        <span class="section-title">My Stats</span>
+      </div>
+      <div id="stats-content"></div>
+    </div>
+
+    <!-- ── PROFILE ── -->
+    <div id="screen-profile" class="screen">
+      <div class="profile-hero">
+        <div class="profile-avatar-lg">MJ</div>
+        <div class="profile-player-name">Marcus Johnson</div>
+        <div class="profile-position">⚽ Midfielder</div>
+        <div class="profile-team">FC Lightning — U18</div>
+      </div>
+      <div class="profile-badges" id="badge-list"></div>
+      <div class="section-header"><span class="section-title">Settings</span></div>
+      <div class="setting-row"><div class="setting-left"><span class="setting-icon">👤</span><span class="setting-text">Edit Profile</span></div><span class="setting-arrow">›</span></div>
+      <div class="setting-row"><div class="setting-left"><span class="setting-icon">🔔</span><span class="setting-text">Notifications</span></div><span class="setting-arrow">›</span></div>
+      <div class="setting-row"><div class="setting-left"><span class="setting-icon">📊</span><span class="setting-text">Export Data</span></div><span class="setting-arrow">›</span></div>
+      <div class="setting-row"><div class="setting-left"><span class="setting-icon">🎨</span><span class="setting-text">Appearance</span></div><span class="setting-arrow">›</span></div>
+    </div>
+
+  </div><!-- /scroll-area -->
+
+  <!-- FAB -->
+  <button class="fab" id="fab" onclick="openModal()">
+    <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('home')" id="tab-home">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Home
+    </button>
+    <button class="tab-btn" onclick="switchTab('training')" id="tab-training">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      Training
+    </button>
+    <button class="tab-btn" onclick="switchTab('games')" id="tab-games">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 0 0 20"/><path d="M2 12h20"/><path d="M12 2c2.76 3.33 4 6.67 4 10s-1.24 6.67-4 10"/><path d="M12 2c-2.76 3.33-4 6.67-4 10s1.24 6.67 4 10"/></svg>
+      Games
+    </button>
+    <button class="tab-btn" onclick="switchTab('stats')" id="tab-stats">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Stats
+    </button>
+    <button class="tab-btn" onclick="switchTab('profile')" id="tab-profile">
+      <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Profile
+    </button>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Log Activity</div>
+
+    <div class="type-picker">
+      <button class="type-btn selected" onclick="selectType('training',this)">
+        <span class="type-emoji">🏃</span>
+        <span class="type-label">Training</span>
+      </button>
+      <button class="type-btn" onclick="selectType('game',this)">
+        <span class="type-emoji">⚽</span>
+        <span class="type-label">Game</span>
+      </button>
+      <button class="type-btn" onclick="selectType('drill',this)">
+        <span class="type-emoji">🎯</span>
+        <span class="type-label">Drill</span>
+      </button>
+      <button class="type-btn" onclick="selectType('fitness',this)">
+        <span class="type-emoji">💪</span>
+        <span class="type-label">Fitness</span>
+      </button>
+    </div>
+
+    <!-- Training/Drill/Fitness fields -->
+    <div id="fields-training">
+      <label>Session Title</label>
+      <input type="text" id="f-title" placeholder="e.g. Passing Drills, Fitness Run…">
+      <label>Duration (minutes)</label>
+      <input type="number" id="f-duration" placeholder="60">
+      <label>Focus Area</label>
+      <select id="f-focus">
+        <option value="">Select focus…</option>
+        <option>Passing</option>
+        <option>Shooting</option>
+        <option>Dribbling</option>
+        <option>Defending</option>
+        <option>Fitness</option>
+        <option>Tactical</option>
+        <option>Set Pieces</option>
+      </select>
+      <label>Notes</label>
+      <textarea id="f-notes" placeholder="How did it go?"></textarea>
+    </div>
+
+    <!-- Game fields -->
+    <div id="fields-game" style="display:none">
+      <label>Opponent</label>
+      <input type="text" id="f-opponent" placeholder="Team name…">
+      <label>Competition</label>
+      <input type="text" id="f-competition" placeholder="e.g. League, Cup…">
+      <label>Score (Your team – Opponent)</label>
+      <div class="score-row">
+        <input type="number" id="f-score-us" placeholder="0" min="0" style="margin:0;text-align:center">
+        <span class="score-sep">–</span>
+        <input type="number" id="f-score-them" placeholder="0" min="0" style="margin:0;text-align:center">
+      </div>
+      <label>Your Goals</label>
+      <input type="number" id="f-your-goals" placeholder="0" min="0">
+      <label>Your Assists</label>
+      <input type="number" id="f-assists" placeholder="0" min="0">
+      <label>Notes</label>
+      <textarea id="f-game-notes" placeholder="Match recap…"></textarea>
+    </div>
+
+    <button class="btn-primary" onclick="saveActivity()">Save Activity</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── DATA ──
+let activities = JSON.parse(localStorage.getItem('pitch_activities') || '[]');
+let currentType = 'training';
+let currentFilter = 'all';
+
+// Seed demo data if empty
+if (activities.length === 0) {
+  activities = [
+    { id: 1, type: 'game', date: '2026-03-25', opponent: 'River FC', competition: 'League', scoreUs: 3, scoreThem: 1, goals: 2, assists: 1, notes: 'Excellent performance. Great counter-attacks.' },
+    { id: 2, type: 'training', date: '2026-03-24', title: 'Passing & Movement', duration: 90, focus: 'Passing', notes: 'Focused on triangles and one-touch.' },
+    { id: 3, type: 'drill', date: '2026-03-23', title: 'Finishing Drills', duration: 45, focus: 'Shooting', notes: '80% conversion rate today.' },
+    { id: 4, type: 'game', date: '2026-03-20', opponent: 'North Stars', competition: 'Cup', scoreUs: 1, scoreThem: 1, goals: 1, assists: 0, notes: 'Tough match. Set-piece goal.' },
+    { id: 5, type: 'training', date: '2026-03-18', title: 'Tactical Session', duration: 75, focus: 'Tactical', notes: 'Press triggers and build-up shape.' },
+    { id: 6, type: 'fitness', date: '2026-03-17', title: 'Interval Running', duration: 40, focus: 'Fitness', notes: '8x200m sprints.' },
+    { id: 7, type: 'game', date: '2026-03-14', opponent: 'Blue Eagles', competition: 'League', scoreUs: 0, scoreThem: 2, goals: 0, assists: 0, notes: 'Struggled to break the press.' },
+    { id: 8, type: 'drill', date: '2026-03-12', title: '1v1 Defending', duration: 50, focus: 'Defending', notes: 'Improved positioning.' },
+  ];
+  save();
+}
+
+function save() { localStorage.setItem('pitch_activities', JSON.stringify(activities)); }
+
+// ── TIME ──
+function updateTime() {
+  const now = new Date();
+  document.getElementById('statusTime').textContent =
+    now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+}
+updateTime(); setInterval(updateTime, 10000);
+
+// ── TABS ──
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-'+tab).classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+  // Hide FAB on stats/profile
+  document.getElementById('fab').style.display = (tab==='stats'||tab==='profile') ? 'none' : 'flex';
+  renderAll();
+}
+
+// ── RENDER ──
+function renderAll() { renderRecent(); renderTraining(); renderGames(); renderStats(); renderProfile(); }
+
+function fmt(dateStr) {
+  const d = new Date(dateStr+'T12:00:00');
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+
+function activityCard(a) {
+  const icons = { training:'🏃', game:'⚽', drill:'🎯', fitness:'💪' };
+  const iconClass = { training:'icon-training', game:'icon-game', drill:'icon-drill', fitness:'icon-training' };
+  if (a.type === 'game') {
+    const diff = a.scoreUs - a.scoreThem;
+    const result = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'draw';
+    const labels = { win:'W', loss:'L', draw:'D' };
+    return `<div class="activity-card" onclick="">
+      <div class="activity-icon ${iconClass[a.type]}">${icons[a.type]}</div>
+      <div class="activity-info">
+        <div class="activity-title">vs ${a.opponent}</div>
+        <div class="activity-sub">${a.competition || 'Friendly'} · ${a.scoreUs}–${a.scoreThem}</div>
+      </div>
+      <div class="activity-meta">
+        <div class="activity-date">${fmt(a.date)}</div>
+        <div class="activity-badge badge-${result}">${labels[result]}</div>
+      </div>
+    </div>`;
+  } else {
+    return `<div class="activity-card">
+      <div class="activity-icon ${iconClass[a.type]}">${icons[a.type]}</div>
+      <div class="activity-info">
+        <div class="activity-title">${a.title}</div>
+        <div class="activity-sub">${a.focus||'General'} · ${a.duration} min</div>
+      </div>
+      <div class="activity-meta">
+        <div class="activity-date">${fmt(a.date)}</div>
+        <div class="activity-badge badge-done">Done</div>
+      </div>
+    </div>`;
+  }
+}
+
+function renderRecent() {
+  const sorted = [...activities].sort((a,b) => b.date.localeCompare(a.date));
+  const recent = sorted.slice(0,4);
+  // Update stats
+  const games = activities.filter(a=>a.type==='game');
+  const totalGoals = games.reduce((s,a)=>s+(a.goals||0),0);
+  document.getElementById('stat-sessions').textContent = activities.filter(a=>a.type!=='game').length;
+  document.getElementById('stat-games').textContent = games.length;
+  document.getElementById('stat-goals').textContent = totalGoals;
+  // List
+  const el = document.getElementById('recent-list');
+  el.innerHTML = recent.length ? recent.map(activityCard).join('') :
+    '<div class="empty-state"><div class="empty-emoji">⚽</div><p>No activity yet.<br>Tap + to log your first session!</p></div>';
+}
+
+function renderTraining() {
+  const filtered = currentFilter === 'all'
+    ? activities
+    : activities.filter(a => a.type === currentFilter);
+  const sorted = [...filtered].sort((a,b) => b.date.localeCompare(a.date));
+  const el = document.getElementById('training-list');
+  el.innerHTML = sorted.length ? sorted.map(activityCard).join('') :
+    '<div class="empty-state"><div class="empty-emoji">📋</div><p>No entries here yet.</p></div>';
+}
+
+function renderGames() {
+  const games = activities.filter(a=>a.type==='game').sort((a,b)=>b.date.localeCompare(a.date));
+  const el = document.getElementById('games-list');
+  if (!games.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-emoji">🏆</div><p>No games logged yet.</p></div>';
+    return;
+  }
+  el.innerHTML = games.map(g => {
+    const diff = g.scoreUs - g.scoreThem;
+    const cls = diff>0?'score-win':diff<0?'score-loss':'score-draw';
+    return `<div class="game-card">
+      <div class="game-header">
+        <span class="game-league">${g.competition||'Friendly'}</span>
+        <span class="game-date">${fmt(g.date)}</span>
+      </div>
+      <div class="game-score-row">
+        <div class="game-team">
+          <div class="game-team-name">FC Lightning</div>
+          <div class="game-team-sub">Your Team</div>
+        </div>
+        <div class="game-score-box ${cls}">${g.scoreUs} – ${g.scoreThem}</div>
+        <div class="game-team right">
+          <div class="game-team-name">${g.opponent}</div>
+          <div class="game-team-sub">Opponent</div>
+        </div>
+      </div>
+      <div class="game-stats-row">
+        <div class="game-stat-chip">⚽ <strong>${g.goals||0}</strong> Goals</div>
+        <div class="game-stat-chip">🎯 <strong>${g.assists||0}</strong> Assists</div>
+        ${g.notes?`<div class="game-stat-chip" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📝 ${g.notes}</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const el = document.getElementById('stats-content');
+  const games = activities.filter(a=>a.type==='game');
+  const sessions = activities.filter(a=>a.type!=='game');
+  const wins = games.filter(g=>g.scoreUs>g.scoreThem).length;
+  const totalGoals = games.reduce((s,a)=>s+(a.goals||0),0);
+  const totalAssists = games.reduce((s,a)=>s+(a.assists||0),0);
+  const totalMins = sessions.reduce((s,a)=>s+(a.duration||0),0);
+  const winRate = games.length ? Math.round(wins/games.length*100) : 0;
+
+  // Chart data by month
+  const months = ['Oct','Nov','Dec','Jan','Feb','Mar'];
+  const monthData = months.map((_,i) => {
+    const m = ((new Date().getMonth()-5+i+12)%12)+1;
+    return activities.filter(a=>parseInt(a.date.split('-')[1])===m).length;
+  });
+  const maxVal = Math.max(...monthData,1);
+
+  const focusCount = {};
+  sessions.forEach(s=>{ if(s.focus) focusCount[s.focus]=(focusCount[s.focus]||0)+1; });
+  const topFocuses = Object.entries(focusCount).sort((a,b)=>b[1]-a[1]).slice(0,4);
+
+  el.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 20px 0">
+      <div class="stat-big-card" style="margin:0">
+        <div class="stat-big-label">Win Rate</div>
+        <div class="stat-big-num">${winRate}%</div>
+        <div class="stat-big-sub">${wins}W / ${games.length-wins-(games.filter(g=>g.scoreUs===g.scoreThem).length)}L / ${games.filter(g=>g.scoreUs===g.scoreThem).length}D</div>
+      </div>
+      <div class="stat-big-card" style="margin:0">
+        <div class="stat-big-label">Total Goals</div>
+        <div class="stat-big-num">${totalGoals}</div>
+        <div class="stat-big-sub">${totalAssists} assists</div>
+      </div>
+    </div>
+    <div class="stat-big-card" style="margin-top:10px">
+      <div class="stat-big-label">Training Minutes</div>
+      <div class="stat-big-num">${totalMins}</div>
+      <div class="stat-big-sub">Across ${sessions.length} sessions</div>
+    </div>
+    <div style="margin:10px 20px 0;background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:20px">
+      <div class="stat-big-label">Activity This Season</div>
+      <div class="chart-bar-group">
+        ${months.map((m,i)=>`
+          <div class="chart-bar-wrap">
+            <div class="chart-bar fill-lime" style="height:${Math.round(monthData[i]/maxVal*100)}%"></div>
+            <div class="chart-bar-label">${m}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    ${topFocuses.length ? `
+    <div style="margin:10px 20px 0;background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:20px">
+      <div class="stat-big-label" style="margin-bottom:14px">Training Focus</div>
+      ${topFocuses.map(([name,count],i)=>{
+        const fills=['fill-lime','fill-sky','fill-gold','fill-red'];
+        return `<div class="progress-item">
+          <div class="progress-header"><span class="progress-name">${name}</span><span class="progress-val">${count} sessions</span></div>
+          <div class="progress-bar"><div class="progress-fill ${fills[i]}" style="width:${Math.round(count/sessions.length*100)}%"></div></div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+  `;
+}
+
+function renderProfile() {
+  const games = activities.filter(a=>a.type==='game');
+  const wins = games.filter(g=>g.scoreUs>g.scoreThem).length;
+  const goals = games.reduce((s,a)=>s+(a.goals||0),0);
+  const sessions = activities.filter(a=>a.type!=='game').length;
+  const badges = [];
+  if (sessions >= 5) badges.push({emoji:'🏋️',label:'5 Sessions'});
+  if (sessions >= 10) badges.push({emoji:'💯',label:'10 Sessions'});
+  if (goals >= 3) badges.push({emoji:'⚽',label:`${goals} Goals`});
+  if (wins >= 2) badges.push({emoji:'🏆',label:`${wins} Wins`});
+  badges.push({emoji:'🔥',label:'7-Day Streak'});
+  document.getElementById('badge-list').innerHTML = badges.map(b=>`
+    <div class="badge-card"><span>${b.emoji}</span>${b.label}</div>`).join('');
+}
+
+// ── FILTER ──
+function filterActivities(type, el) {
+  currentFilter = type;
+  document.querySelectorAll('.filter-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  renderTraining();
+}
+
+// ── MODAL ──
+function openModal() { document.getElementById('modal').classList.add('open'); }
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+function selectType(type, btn) {
+  currentType = type;
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('fields-training').style.display = type==='game' ? 'none' : 'block';
+  document.getElementById('fields-game').style.display = type==='game' ? 'block' : 'none';
+}
+
+function saveActivity() {
+  const today = new Date().toISOString().split('T')[0];
+  let a = { id: Date.now(), date: today, type: currentType };
+
+  if (currentType === 'game') {
+    const opp = document.getElementById('f-opponent').value.trim();
+    if (!opp) { showToast('Enter opponent name'); return; }
+    a.opponent = opp;
+    a.competition = document.getElementById('f-competition').value.trim() || 'Friendly';
+    a.scoreUs = parseInt(document.getElementById('f-score-us').value)||0;
+    a.scoreThem = parseInt(document.getElementById('f-score-them').value)||0;
+    a.goals = parseInt(document.getElementById('f-your-goals').value)||0;
+    a.assists = parseInt(document.getElementById('f-assists').value)||0;
+    a.notes = document.getElementById('f-game-notes').value.trim();
+  } else {
+    const title = document.getElementById('f-title').value.trim();
+    if (!title) { showToast('Enter a session title'); return; }
+    a.title = title;
+    a.duration = parseInt(document.getElementById('f-duration').value)||0;
+    a.focus = document.getElementById('f-focus').value;
+    a.notes = document.getElementById('f-notes').value.trim();
+  }
+
+  activities.unshift(a);
+  save();
+  closeModal();
+  clearForm();
+  renderAll();
+  showToast('Activity saved! 🎉');
+}
+
+function clearForm() {
+  ['f-title','f-duration','f-notes','f-opponent','f-competition','f-game-notes'].forEach(id=>{
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('f-focus').value = '';
+  document.getElementById('f-score-us').value = '';
+  document.getElementById('f-score-them').value = '';
+  document.getElementById('f-your-goals').value = '';
+  document.getElementById('f-assists').value = '';
+  currentType = 'training';
+  document.querySelectorAll('.type-btn').forEach((b,i)=>b.classList.toggle('selected',i===0));
+  document.getElementById('fields-training').style.display = 'block';
+  document.getElementById('fields-game').style.display = 'none';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ── INIT ──
+renderAll();
+</script>
+</body>
+</html>
